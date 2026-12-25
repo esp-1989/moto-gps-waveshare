@@ -2,7 +2,7 @@
 
 # iPhone 伴侣 App
 
-无需自行编译的用户可使用[IPA 安装方式](../../docs/IOS_SIDELOAD.md)。0.3.1 起可在 App 的“设置”→“导航网关”中保存自己的 HTTPS 地址，即时生效并在重启后保留。
+本分支已去掉自建 HTTPS 网关的强制要求：地点搜索与驾车路线直接在 App 内用高德 Web 服务 Key 请求 `restapi.amap.com`（与 MotoNav 小程序相同的模式）。`project.yml` 与 `Info.plist` 已预置 `MOTOGPSAMapWebKey`，也可在 App 的“设置”→“高德 Key”中随时修改并即时生效。在线周边地图瓦片仍保留可选网关；未配置时自动使用内置或已下载离线地图，不影响路线导航。
 
 面向首次安装的逐步图形界面操作见[DIY 教程：安装到 iPhone](../../docs/WAVESHARE_DIY_GUIDE.md#4-把-app-安装到-iphone)。
 日常功能见[使用说明书](../../docs/USER_MANUAL.md)，自建服务见[网关教程](../../docs/GATEWAY_SETUP.md)。
@@ -30,10 +30,8 @@ Release 归档、单测通过不等于公开发布或完成实车验收。自研
 
 ## 设置并生成工程
 
-1. 先部署自己的 [HTTPS 网关](../../backend/README.md)。
-   新地图接口依赖服务端安装依赖和配置地图源；仓库与官网不提供免费公共网关。
-2. 在 `project.yml` 修改 `MOTOGPSGatewayBaseURL` 为自己的 HTTPS 地址，保留结尾 `/`。
-   默认 `https://example.invalid/moto-gps/api/` 不可用，不能用它验收真实搜索/导航。
+1. 确认 `project.yml` 的 `MOTOGPSAMapWebKey` 为自己的高德「Web 服务」Key（已预置可用 Key，App 内也可修改）。
+2. 可选：若需要在线周边道路/建筑底图，再部署 [HTTPS 网关](../../backend/README.md) 并把 `MOTOGPSGatewayBaseURL` 改为自己的 HTTPS 地址；不部署也能正常搜索、规划路线与导航。
 3. 将三个 `PRODUCT_BUNDLE_IDENTIFIER` 改为自己可用且唯一的标识，并设置自己的
    `DEVELOPMENT_TEAM`（也可以生成后在 Xcode 的 Signing & Capabilities 里选择）。
 4. 安装 XcodeGen，在此目录执行：

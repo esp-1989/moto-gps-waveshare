@@ -90,7 +90,7 @@ extension AppModel {
     }
 
     var gatewayDisplayName: String {
-        isGatewayConfigured ? (mapGatewayBaseURL.host() ?? mapGatewayBaseURL.absoluteString) : "未设置"
+        isAMapKeyConfigured ? "高德 Key 已配置" : "未设置"
     }
 
     // MARK: Ride

@@ -67,7 +67,7 @@ struct SettingsSheet: View {
                     NavigationLink {
                         GatewaySettingsForm(model: model)
                     } label: {
-                        settingsLabel("导航网关", systemImage: "point.3.connected.trianglepath.dotted", value: model.gatewayDisplayName)
+                        settingsLabel("高德 Key", systemImage: "key.horizontal", value: model.gatewayDisplayName)
                     }
                     .accessibilityIdentifier("gateway-settings-button")
                 }

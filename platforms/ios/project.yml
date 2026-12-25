@@ -64,6 +64,7 @@ targets:
           - location
           - bluetooth-central
         MOTOGPSGatewayBaseURL: https://example.invalid/moto-gps/api/
+        MOTOGPSAMapWebKey: 923be5e3bc589c42d89d52291e7e5ee9
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIApplicationSceneManifest:

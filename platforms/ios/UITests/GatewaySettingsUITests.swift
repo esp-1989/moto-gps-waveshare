@@ -3,9 +3,9 @@ import XCTest
 final class GatewaySettingsUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
-    func testSaveGatewayPersistsAcrossLaunches() {
+    func testSaveAMapKeyPersistsAcrossLaunches() {
         let app = XCUIApplication()
-        app.launchArguments = ["--moto-ui-offline", "--moto-reset-gateway"]
+        app.launchArguments = ["--moto-ui-offline", "--moto-reset-amap-key"]
         app.launch()
         let setup = app.buttons["gateway-setup-button"]
         XCTAssertTrue(setup.waitForExistence(timeout: 10))
@@ -14,8 +14,8 @@ final class GatewaySettingsUITests: XCTestCase {
             ? app.textFields["gateway-address-field"] : app.textViews["gateway-address-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
-        field.typeText("https://nav.example.com/moto-gps/api")
-        keepScreenshot(app, "Gateway address entry")
+        field.typeText("demo-amap-web-key-0001")
+        keepScreenshot(app, "AMap Key entry")
         app.buttons["gateway-save-button"].tap()
         XCTAssertTrue(app.textFields["destination-search-field"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["gateway-setup-button"].exists)
@@ -30,13 +30,13 @@ final class GatewaySettingsUITests: XCTestCase {
         gatewayRow.tap()
         let saved = app.descendants(matching: .any).matching(identifier: "gateway-address-field").firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 5))
-        XCTAssertEqual(saved.value as? String, "https://nav.example.com/moto-gps/api/")
-        keepScreenshot(app, "Saved gateway settings")
+        XCTAssertEqual(saved.value as? String, "demo-amap-web-key-0001")
+        keepScreenshot(app, "Saved AMap Key settings")
     }
 
-    func testInvalidAddressStaysInSettingsAndExplainsError() {
+    func testEmptyKeyStaysInSettingsAndExplainsError() {
         let app = XCUIApplication()
-        app.launchArguments = ["--moto-ui-offline", "--moto-reset-gateway"]
+        app.launchArguments = ["--moto-ui-offline", "--moto-reset-amap-key"]
         app.launch()
         let setup = app.buttons["gateway-setup-button"]
         XCTAssertTrue(setup.waitForExistence(timeout: 10))
@@ -44,12 +44,12 @@ final class GatewaySettingsUITests: XCTestCase {
         let field = app.descendants(matching: .any).matching(identifier: "gateway-address-field").firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
-        field.typeText("http://nav.example.com")
+        field.typeText("   ")
         app.buttons["gateway-save-button"].tap()
         let error = app.staticTexts["gateway-status-message"]
         XCTAssertTrue(error.waitForExistence(timeout: 5))
-        XCTAssertTrue(error.label.contains("HTTPS"))
-        keepScreenshot(app, "Invalid gateway address")
+        XCTAssertTrue(error.label.contains("高德"))
+        keepScreenshot(app, "Empty AMap Key")
     }
 
     private func keepScreenshot(_ app: XCUIApplication, _ name: String) {

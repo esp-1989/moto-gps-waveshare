@@ -1,7 +1,7 @@
 import MotoNavigationCore
 import SwiftUI
 
-/// Gateway setup presented as its own sheet (first-run card on home).
+/// 高德 Web 服务 Key 设置（替代原有的自建 HTTPS 网关配置）。
 struct GatewaySettingsView: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -35,11 +35,11 @@ struct GatewaySettingsForm: View {
         Form {
             Section {
                 VStack(alignment: .leading, spacing: 10) {
-                    MotoRowIcon(systemImage: "point.3.connected.trianglepath.dotted")
-                    Text("导航网关")
+                    MotoRowIcon(systemImage: "key.horizontal")
+                    Text("高德 Web 服务 Key")
                         .font(.title3.weight(.bold))
                         .foregroundStyle(Moto.ink)
-                    Text("地点搜索、路线规划和在线地图都经过你自己部署的网关。高德 Key 只保存在网关上，不进入 App。")
+                    Text("地点搜索与路线规划直接请求高德 Web 服务，无需部署网关。与 MotoNav 小程序一样，把高德 Key 填在手机端即可。")
                         .font(.subheadline)
                         .foregroundStyle(Moto.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -50,17 +50,17 @@ struct GatewaySettingsForm: View {
             .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
 
             Section {
-                TextField("https://你的网关地址/", text: $address, axis: .vertical)
-                    .keyboardType(.URL)
+                TextField("填写高德 Web 服务 Key", text: $address, axis: .vertical)
+                    .keyboardType(.ASCIICapable)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .font(.body.monospaced())
                     .accessibilityIdentifier("gateway-address-field")
                     .disabled(model.isUpdatingGateway)
             } header: {
-                Text("网关地址")
+                Text("高德 Key")
             } footer: {
-                Text("填写完整的 HTTPS 根地址，例如 https://nav.example.com/moto-gps/api/。")
+                Text("需要高德开放平台「Web 服务」类型的 Key，推荐同时开启请求域名或签名白名单。")
             }
 
             Section {
@@ -68,7 +68,7 @@ struct GatewaySettingsForm: View {
                     checkConnection()
                 } label: {
                     HStack {
-                        Label("测试连接", systemImage: "antenna.radiowaves.left.and.right")
+                        Label("测试 Key", systemImage: "antenna.radiowaves.left.and.right")
                         if isChecking { Spacer(); ProgressView() }
                     }
                 }
@@ -86,14 +86,14 @@ struct GatewaySettingsForm: View {
                     .foregroundStyle(Moto.inkSecondary)
                 }
             } footer: {
-                Text("连接测试只检查网关状态；真实搜索、导航和地图还需要相应服务可用。")
+                Text("连接测试会用一条真实驾车路线验证 Key 是否有效。")
             }
 
             Section {
-                Label("保存后立即生效。更换地址会清空当前搜索并暂停地图下载，已下载的地图仍会保留。", systemImage: "arrow.triangle.2.circlepath")
-                Label("地点、路线和定位请求会发送到这个地址，请使用你信任的网关。", systemImage: "lock.shield")
+                Label("保存后立即生效。更换 Key 会清空当前搜索并暂停地图下载，已下载的地图仍会保留。", systemImage: "arrow.triangle.2.circlepath")
+                Label("Key 保存在本机 App 中，搜索与路线请求直接发送到 restapi.amap.com。建议在高德后台限制配额。", systemImage: "lock.shield")
                 if model.isNavigationActive {
-                    Label("请先结束导航，再更换网关地址。", systemImage: "exclamationmark.triangle")
+                    Label("请先结束导航，再更换高德 Key。", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(Moto.caution)
                 }
             }
@@ -101,7 +101,7 @@ struct GatewaySettingsForm: View {
             .foregroundStyle(Moto.inkSecondary)
         }
         .motoCanvas()
-        .navigationTitle("导航网关")
+        .navigationTitle("高德 Key")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -110,7 +110,7 @@ struct GatewaySettingsForm: View {
                     isChecking = false
                     Task {
                         do {
-                            try await model.saveGatewayAddress(address)
+                            try await model.saveAMapKey(address)
                             dismiss()
                         } catch {
                             messageIsPositive = false
@@ -123,7 +123,7 @@ struct GatewaySettingsForm: View {
                 .accessibilityIdentifier("gateway-save-button")
             }
         }
-        .onAppear { address = model.isGatewayConfigured ? model.mapGatewayBaseURL.absoluteString : "" }
+        .onAppear { address = AmapDirectConfiguration.resolvedKey() }
         .onChange(of: address) { _, _ in
             checkTask?.cancel()
             isChecking = false
@@ -135,44 +135,25 @@ struct GatewaySettingsForm: View {
     private func checkConnection() {
         checkTask?.cancel()
         message = nil
-        let url: URL
-        do { url = try GatewayConfiguration.normalizedURL(address) }
-        catch {
+        let key = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else {
             messageIsPositive = false
-            message = error.localizedDescription
+            message = "请先填写高德 Web 服务 Key"
             return
         }
         isChecking = true
         checkTask = Task { @MainActor in
             defer { if !Task.isCancelled { isChecking = false } }
             do {
-                var request = URLRequest(url: url.appendingPathComponent("healthz"))
-                request.timeoutInterval = 10
-                request.cachePolicy = .reloadIgnoringLocalCacheData
-                let (bytes, response) = try await URLSession.shared.bytes(for: request)
-                defer { bytes.task.cancel() }
-                guard let response = response as? HTTPURLResponse, response.statusCode == 200,
-                      response.expectedContentLength <= 65_536 else { throw URLError(.badServerResponse) }
-                var data = Data()
-                for try await byte in bytes {
-                    guard data.count < 65_536 else { throw URLError(.dataLengthExceedsMaximum) }
-                    data.append(byte)
-                }
-                struct Health: Decodable {
-                    let status: String
-                    let ready_for_live_navigation: Bool
-                }
-                let health = try JSONDecoder().decode(Health.self, from: data)
-                guard health.status == "ok" else { throw URLError(.badServerResponse) }
+                let provider = AmapDirectRouteProvider(key: key)
+                let status = try await provider.verifyKey()
                 try Task.checkCancellation()
-                messageIsPositive = health.ready_for_live_navigation
-                message = health.ready_for_live_navigation
-                    ? "网关已连接，已启用实时导航配置。"
-                    : "网关已连接，但尚未启用实时导航。请检查服务端配置。"
+                messageIsPositive = true
+                message = status
             } catch {
                 guard !Task.isCancelled else { return }
                 messageIsPositive = false
-                message = "连接失败，请检查地址、HTTPS 证书和网关是否已启动。"
+                message = error.localizedDescription
             }
         }
     }

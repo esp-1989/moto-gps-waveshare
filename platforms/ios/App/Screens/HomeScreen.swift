@@ -198,7 +198,7 @@ struct HomeScreen: View {
 
     private var homeContent: some View {
         VStack(spacing: 28) {
-            if !model.isGatewayConfigured { gatewayCard }
+            if !model.isAMapKeyConfigured { gatewayCard }
             shortcuts
             recentSection
         }
@@ -214,10 +214,10 @@ struct HomeScreen: View {
             HStack(alignment: .center, spacing: 14) {
                 MotoRowIcon(systemImage: "point.3.connected.trianglepath.dotted")
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("接入导航服务")
+                    Text("接入高德导航")
                         .font(.headline)
                         .foregroundStyle(Moto.ink)
-                    Text("填写你部署的网关地址后，就能搜索地点、规划路线。")
+                    Text("填写高德 Web 服务 Key 后，就能搜索地点、规划路线，无需自建网关。")
                         .font(.subheadline)
                         .foregroundStyle(Moto.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)

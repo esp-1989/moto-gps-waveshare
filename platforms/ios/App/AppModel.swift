@@ -77,8 +77,8 @@ final class AppModel: ObservableObject {
     private let bluetooth = ESP32BLECentral()
     private let liveLocation = CoreLocationNavigationSource()
     private let searchLocation = SearchLocationBiasSource()
-    private var liveRouteProvider: AmapGatewayRouteProvider
-    private var placeProvider: AmapGatewayPlaceProvider
+    private var liveRouteProvider: AmapDirectRouteProvider
+    private var placeProvider: AmapDirectPlaceProvider
     private let mediaController = AppleMusicRemoteController()
     let actionCamera = ActionCameraController()
     let surroundingMap: SurroundingMapStore
@@ -92,9 +92,9 @@ final class AppModel: ObservableObject {
 
     private static let recentPlacesKey = "MotoGPS.RecentPlaces.v1"
 
-    init(gatewayBaseURL: URL = AppConfiguration.gatewayBaseURL) {
-        liveRouteProvider = AmapGatewayRouteProvider(baseURL: gatewayBaseURL)
-        placeProvider = AmapGatewayPlaceProvider(baseURL: gatewayBaseURL)
+    init(amapKey: String = AppConfiguration.amapWebKey, gatewayBaseURL: URL = AppConfiguration.gatewayBaseURL) {
+        liveRouteProvider = AmapDirectRouteProvider(key: amapKey)
+        placeProvider = AmapDirectPlaceProvider(key: amapKey)
         mapGatewayBaseURL = gatewayBaseURL
         surroundingMap = SurroundingMapStore(baseURL: gatewayBaseURL)
         recentPlaces = Self.loadRecentPlaces()
@@ -202,8 +202,35 @@ final class AppModel: ObservableObject {
         routePreviewTask?.cancel()
     }
 
+    var isAMapKeyConfigured: Bool {
+        liveRouteProvider.isConfigured
+    }
+
     var isGatewayConfigured: Bool {
         (try? GatewayConfiguration.normalizedURL(mapGatewayBaseURL.absoluteString)) != nil
+    }
+
+    func saveAMapKey(_ key: String) async throws {
+        guard !isNavigationActive, !isUpdatingGateway else {
+            throw GatewaySettingsError.navigationActive
+        }
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw AmapDirectError.missingKey }
+        isUpdatingGateway = true
+        defer { isUpdatingGateway = false }
+        let probe = AmapDirectRouteProvider(key: trimmed)
+        #if DEBUG
+        let offlineUI = ProcessInfo.processInfo.arguments.contains("--moto-ui-offline")
+        if !offlineUI {
+            _ = try await probe.verifyKey()
+        }
+        #else
+        _ = try await probe.verifyKey()
+        #endif
+        clearDestination()
+        liveRouteProvider = probe
+        placeProvider = AmapDirectPlaceProvider(key: trimmed)
+        AmapDirectConfiguration.save(trimmed)
     }
 
     func saveGatewayAddress(_ address: String) async throws {
@@ -215,8 +242,6 @@ final class AppModel: ObservableObject {
         defer { isUpdatingGateway = false }
         clearDestination()
         await surroundingMap.changeGateway(to: url)
-        liveRouteProvider = AmapGatewayRouteProvider(baseURL: url)
-        placeProvider = AmapGatewayPlaceProvider(baseURL: url)
         mapGatewayBaseURL = url
         try GatewayConfiguration.save(url.absoluteString)
     }
@@ -382,8 +407,8 @@ final class AppModel: ObservableObject {
     }
 
     func startNavigation() {
-        guard !isUpdatingGateway, isGatewayConfigured else {
-            navigationFailure = "请先在网关设置中填写服务地址"
+        guard !isUpdatingGateway, isAMapKeyConfigured else {
+            navigationFailure = "请先在设置中填写高德 Web 服务 Key"
             return
         }
         guard let selectedPlace else {
@@ -474,8 +499,8 @@ final class AppModel: ObservableObject {
 
     func planRoutePreview() {
         guard !isNavigationActive, !isUpdatingGateway, selectedPlace != nil else { return }
-        guard isGatewayConfigured else {
-            failRoutePreview("请先在网关设置中填写服务地址")
+        guard isAMapKeyConfigured else {
+            failRoutePreview("请先在设置中填写高德 Web 服务 Key")
             return
         }
         routePreviewGeneration &+= 1
@@ -650,10 +675,10 @@ final class AppModel: ObservableObject {
         placeSearchTask?.cancel()
         placeSearchFailure = nil
 
-        guard !isUpdatingGateway, isGatewayConfigured else {
+        guard !isUpdatingGateway, isAMapKeyConfigured else {
             placeResults = []
             isSearchingPlaces = false
-            if query.count >= 2 { placeSearchFailure = "请先在网关设置中填写服务地址" }
+            if query.count >= 2 { placeSearchFailure = "请先在设置中填写高德 Web 服务 Key" }
             return
         }
         guard query.count >= 2 else {
